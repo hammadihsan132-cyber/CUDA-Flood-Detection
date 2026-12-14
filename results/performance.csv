@@ -1,0 +1,2 @@
+image,width,height,cpu_ms,h2d_ms,kernel_ms,d2h_ms,gpu_end_to_end_ms,speedup,cpu_mpix_s,gpu_mpix_s,mask_agreement_percent
+6279.jpg,1024,768,53.1319,0.5505,0.335712,1.0503,1.978,26.8614,14.8015,397.589,100
