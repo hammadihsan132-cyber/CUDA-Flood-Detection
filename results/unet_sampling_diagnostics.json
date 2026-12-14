@@ -1,0 +1,28 @@
+{
+    "purpose": "Diagnose class coverage under the current U-Net crop sampler",
+    "model_weights_changed": false,
+    "training_pairs": 1443,
+    "validation_pairs": 450,
+    "simulated_epochs": 3,
+    "patch_size": 512,
+    "rare_crop_probability": 0.3,
+    "rare_crop_target_classes": [
+        7,
+        8
+    ],
+    "simulated_training_patches": 4329,
+    "test_split_used": false,
+    "csv_report": "C:\\Users\\hamma\\Desktop\\CUDA_Flood_Detection_VSCode_NMake\\CUDA_Flood_Detection_VSCode\\results\\unet_sampling_diagnostics.csv",
+    "class_names": [
+        "Background",
+        "Building Flooded",
+        "Building Non-Flooded",
+        "Road Flooded",
+        "Road Non-Flooded",
+        "Water",
+        "Tree",
+        "Vehicle",
+        "Pool",
+        "Grass"
+    ]
+}
