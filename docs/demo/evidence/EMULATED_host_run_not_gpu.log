@@ -1,0 +1,32 @@
+
+===== CUDA FLOOD REGION HIGHLIGHTING =====
+Image: synthetic_640x480.png  640 x 480
+Output directory: docs/demo/evidence/EMULATED_host_run_not_gpu
+
+----- CPU RESULTS (1 thread(s)) -----
+CPU time (median of 3): 3.1875 ms  [min 3.1364, max 3.2150, sd 0.0399]
+CPU throughput: 96.3765 MPixels/s
+
+GPU: HOST EMULATION (not a GPU)  (compute capability 0.0, 4096 MiB, 1 SMs)
+*** HOST EMULATION: not a GPU - timings are meaningless, logic check only ***
+Launch: block 16x16, grid 40x30, morphology = global, pageable memory
+
+----- GPU RESULTS (median of 3 after 1 warm-up) -----
+One-time allocation:  0.0619 ms (not part of the per-frame times)
+H2D transfer:         0.0117 ms
+CUDA kernels:         5.5475 ms  (threshold 1.2640, morphology 3.5845, highlight 0.6806)
+D2H transfer:         0.0150 ms
+GPU end-to-end:       5.5741 ms
+GPU throughput (end-to-end): 55.1122 MPixels/s
+GPU throughput (kernels):    55.3763 MPixels/s
+
+----- COMPARISON -----
+Speedup (CPU / GPU end-to-end): 0.5718x
+Speedup (CPU / GPU kernels only): 0.5746x
+CPU/GPU mask agreement: 100.0000 %   (mismatching pixels: 0, highlighted-image byte mismatches: 0)
+(agreement checks the implementation, NOT flood-detection accuracy)
+
+===== OUTPUT FILES (docs/demo/evidence/EMULATED_host_run_not_gpu) =====
+input.png cpu_mask.png cpu_highlighted.png gpu_mask.png gpu_highlighted.png diff_mask.png comparison.png performance.csv
+
+PROCESSING COMPLETED SUCCESSFULLY

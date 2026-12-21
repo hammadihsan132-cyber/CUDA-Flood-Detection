@@ -1,0 +1,9 @@
+# ONLY needed to re-run the original dataset / U-Net / logistic-model scripts in tools/ (not needed for the CUDA project)
+numpy
+opencv-python
+pandas
+matplotlib
+pillow
+scikit-learn
+joblib
+torch   # install the CUDA build matching your driver, see https://pytorch.org/get-started/locally/

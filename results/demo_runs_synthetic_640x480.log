@@ -1,0 +1,31 @@
+
+===== CUDA FLOOD REGION HIGHLIGHTING =====
+Image: synthetic_640x480.png  640 x 480
+Output directory: results\demo_runs\synthetic_640x480
+
+----- CPU RESULTS (1 thread(s)) -----
+CPU time (median of 10): 56.1643 ms  [min 43.7562, max 74.2602, sd 9.2242]
+CPU throughput: 5.4697 MPixels/s
+
+GPU: NVIDIA GeForce RTX 3050 6GB Laptop GPU  (compute capability 8.6, 6143 MiB, 20 SMs)
+Launch: block 16x16, grid 40x30, morphology = global, pageable memory
+
+----- GPU RESULTS (median of 10 after 2 warm-up) -----
+One-time allocation:  0.2552 ms (not part of the per-frame times)
+H2D transfer:         0.1504 ms
+CUDA kernels:         0.3191 ms  (threshold 0.1340, morphology 0.1101, highlight 0.0758)
+D2H transfer:         0.3442 ms
+GPU end-to-end:       0.8182 ms
+GPU throughput (end-to-end): 375.4583 MPixels/s
+GPU throughput (kernels):    962.6473 MPixels/s
+
+----- COMPARISON -----
+Speedup (CPU / GPU end-to-end): 68.6437x
+Speedup (CPU / GPU kernels only): 175.9974x
+CPU/GPU mask agreement: 100.0000 %   (mismatching pixels: 0, highlighted-image byte mismatches: 0)
+(agreement checks the implementation, NOT flood-detection accuracy)
+
+===== OUTPUT FILES (results\demo_runs\synthetic_640x480) =====
+input.png cpu_mask.png cpu_highlighted.png gpu_mask.png gpu_highlighted.png diff_mask.png comparison.png performance.csv
+
+PROCESSING COMPLETED SUCCESSFULLY

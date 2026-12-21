@@ -1,59 +1,26 @@
-﻿# Flood Detection Project
-
-# Dataset
-dataset/
-
-# Python environments
-.venv/
-venv/
-env/
-__pycache__/
-*.pyc
-*.pyo
-
-# IDE
-.vscode/
-.idea/
-
-# Build directories
 build/
 build-nmake/
 cmake-build-*/
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-
-# Compiled files
+__pycache__/
+*.pyc
+.venv/
+venv/
+# dataset (licence: do not redistribute)
+dataset/input_images/
+dataset/ground_truth/
+dataset/train/
+dataset/validation/
+dataset/test/
+# per-run outputs
+results/run/
+results/demo_runs/
+results/profiling/*.nsys-rep
+results/profiling/*.ncu-rep
 *.obj
 *.o
-*.lib
-*.dll
 *.exe
 *.pdb
-*.ilk
-*.exp
-
-# Backups
-backups/
-
-# Generated result images
-results/*.png
-results/*.jpg
-results/*.jpeg
-results/classifier_diagnostics/
-
-# Duplicate model checkpoint
-models/unet_floodnet_last.pth
-
-# Credentials
 .env
 .env.*
-!.env.example
-
-# Windows temporary files
 Thumbs.db
-Desktop.ini
-# Exclude backup source files
-src/*_backup.cpp
-src/*_backup.cu
+.DS_Store

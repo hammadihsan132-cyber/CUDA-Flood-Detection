@@ -1,5 +1,7 @@
+# Python tools for charts, verification, audits, report and slides (Python >= 3.9)
 numpy
-opencv-python
-matplotlib
 pandas
+matplotlib
+python-docx
+python-pptx
 pillow

@@ -1,0 +1,60 @@
+{
+  "source_files": [
+    "batch_25_final_summary.csv",
+    "performance.csv"
+  ],
+  "rows": 25,
+  "speedup_recomputed_vs_column_max_abs_diff": 7.570682877548833,
+  "cpu_throughput_recomputed_max_abs_diff": 3.7909646113811517,
+  "gpu_throughput_recomputed_max_abs_diff": 97.49084385861642,
+  "interpretation_of_diffs": "Summary rows are means over several executions (tools/run_batch_25.py uses statistics.mean); the mean of per-run ratios differs from the ratio of the means, so speedup/throughput columns are NOT cpu_ms/gpu_ms of the same row.",
+  "end_to_end_minus_sum_of_parts_ms": {
+    "mean": 0.9090052000000013,
+    "min": -0.6054620000000028,
+    "max": 3.9665020000000055
+  },
+  "kernel_share_of_end_to_end_percent": {
+    "mean": 11.560429908869489,
+    "min": 7.153915422534363,
+    "max": 16.424821159020805
+  },
+  "transfer_share_of_end_to_end_percent_mean": 86.2085624112294,
+  "per_resolution": {
+    "4000x3000": {
+      "images": 17,
+      "cpu_ms_cv": 0.33614824651851594,
+      "cpu_ms_min": 882.41565,
+      "cpu_ms_max": 2441.30965,
+      "kernel_ms_cv": 0.013357583139318646,
+      "d2h_ms_min": 11.6852,
+      "d2h_ms_max": 34.45795,
+      "gpu_end_to_end_ms_cv": 0.2887024602643149,
+      "speedup_min": 32.125332,
+      "speedup_max": 94.620966
+    },
+    "4592x3072": {
+      "images": 8,
+      "cpu_ms_cv": 0.23051738387654505,
+      "cpu_ms_min": 1405.9905,
+      "cpu_ms_max": 2935.81105,
+      "kernel_ms_cv": 0.016732253081381713,
+      "d2h_ms_min": 16.0201,
+      "d2h_ms_max": 29.6537,
+      "gpu_end_to_end_ms_cv": 0.1878647261665865,
+      "speedup_min": 34.950786,
+      "speedup_max": 91.918312
+    }
+  },
+  "all_masks_agree": true,
+  "distinct_resolutions": [
+    "4000x3000",
+    "4592x3072"
+  ],
+  "findings": [
+    "CPU time varies up to 3.3x between images of IDENTICAL size; the pipeline's work is data-independent apart from hue branches, so the spread most likely reflects uncontrolled machine state (power, thermal or background load) rather than image content (not proven: no per-run logs exist).",
+    "Kernel time is stable (CV ~1-2%) while D2H time varies 12-34 ms: pageable-memory transfers dominate the variability of end-to-end time.",
+    "Kernels are only 12 % of GPU end-to-end time on average: end-to-end speedup is limited by PCIe transfers, kernel-only speedup would be far larger.",
+    "Only two resolutions (4000x3000, 4592x3072) are covered in the batch and 1024x768 in performance.csv: no scalability sweep and no block-size sweep data exist in the repository (the bundled block_configuration_comparison.png has no raw data).",
+    "No warm-up of the CPU path, no cudaMalloc time, pageable memory only, a single block shape (8x8) and 5 repetitions per run: results are preliminary."
+  ]
+}

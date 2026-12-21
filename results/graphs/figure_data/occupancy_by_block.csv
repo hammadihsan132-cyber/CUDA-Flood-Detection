@@ -1,0 +1,7 @@
+block,morph,occupancy_morph
+8x8,global,0.666667
+8x8,shared,0.666667
+16x16,global,1.0
+16x16,shared,1.0
+32x8,global,1.0
+32x8,shared,1.0

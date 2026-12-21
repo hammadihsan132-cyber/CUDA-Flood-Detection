@@ -1,340 +1,315 @@
-
-#include "processing.h"
-
-#include <opencv2/imgcodecs.hpp>
-#include <opencv2/imgproc.hpp>
-#include <cuda_runtime.h>
-
+// flood_highlight: demo / single-image tool.
+//
+//   flood_highlight <image> [target_width] [output_dir] [options]     (legacy positional form kept)
+//
+// Runs the CPU reference and (if built with CUDA) the GPU pipeline, compares the
+// masks, writes the result images and appends a row to <output_dir>/performance.csv.
 #include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "flood/cli.h"
+#include "flood/cpu_pipeline.h"
+#include "flood/image_io.h"
+#include "flood/metrics.h"
+#include "flood/stats.h"
+#include "flood/synthetic.h"
+
+#ifdef FLOOD_HAVE_CUDA
+#include "flood/gpu_pipeline.h"
+#endif
+
 namespace fs = std::filesystem;
+using namespace flood;
+using Clock = std::chrono::steady_clock;
 
-double median(std::vector<double> values) {
-    std::sort(values.begin(), values.end());
+namespace {
 
-    const size_t middle = values.size() / 2;
+void usage() {
+    std::cout <<
+R"(Usage: flood_highlight <image> [target_width] [output_dir] [options]
+       flood_highlight --synthetic WxH [output_dir] [options]
 
-    if (values.size() % 2 == 0) {
-        return (values[middle - 1] + values[middle]) / 2.0;
-    }
+  target_width        resize to this width keeping aspect ratio (0 = keep original)
+  output_dir          default: results/run
 
-    return values[middle];
+Options:
+  --width N           same as target_width
+  --out DIR           same as output_dir
+  --block XxY         CUDA block shape, default 16x16 (e.g. 8x8, 16x16, 32x8)
+  --morph global|shared   morphology kernel variant, default global
+  --pinned            stage transfers through pinned host memory
+  --repeats N         timed repetitions (median reported), default 10
+  --warmup N          untimed warm-up passes, default 2
+  --cpu-threads N     OpenMP threads for the CPU reference (default 1 = serial baseline)
+  --cpu-only          do not use the GPU
+  --device N          CUDA device index, default 0
+  --gt FILE           ground-truth label mask (FloodNet *_lab.png) for accuracy metrics
+  --gt-class N        class id of water in the label mask, default 5 (FloodNet "Water")
+  --synthetic WxH     use the built-in deterministic test scene instead of a file
+  -h, --help
+)";
 }
 
-int main(int argc, char* argv[]) {
+struct Args {
+    std::string image, outDir = "results/run", gt, morph = "global";
+    int width = 0, blockX = 16, blockY = 16, repeats = 10, warmup = 2, cpuThreads = 1, device = 0, gtClass = 5;
+    bool pinned = false, cpuOnly = false;
+    int synthW = 0, synthH = 0;
+};
 
+Args parseArgs(int argc, char** argv) {
+    Args a;
+    std::vector<std::string> positional;
+    auto need = [&](int& i, const char* flag) -> std::string {
+        if (i + 1 >= argc) throw std::invalid_argument(std::string("missing value for ") + flag);
+        return argv[++i];
+    };
+    for (int i = 1; i < argc; ++i) {
+        const std::string s = argv[i];
+        if (s == "-h" || s == "--help") { usage(); std::exit(0); }
+        else if (s == "--width") a.width = parseInt(need(i, "--width"), "--width");
+        else if (s == "--out") a.outDir = need(i, "--out");
+        else if (s == "--block") parseBlock(need(i, "--block"), a.blockX, a.blockY);
+        else if (s == "--morph") a.morph = need(i, "--morph");
+        else if (s == "--pinned") a.pinned = true;
+        else if (s == "--repeats") a.repeats = parseInt(need(i, "--repeats"), "--repeats");
+        else if (s == "--warmup") a.warmup = parseInt(need(i, "--warmup"), "--warmup");
+        else if (s == "--cpu-threads") a.cpuThreads = parseInt(need(i, "--cpu-threads"), "--cpu-threads");
+        else if (s == "--cpu-only") a.cpuOnly = true;
+        else if (s == "--device") a.device = parseInt(need(i, "--device"), "--device");
+        else if (s == "--gt") a.gt = need(i, "--gt");
+        else if (s == "--gt-class") a.gtClass = parseInt(need(i, "--gt-class"), "--gt-class");
+        else if (s == "--synthetic") {
+            const auto v = splitList(need(i, "--synthetic"), 'x');
+            if (v.size() != 2) throw std::invalid_argument("--synthetic expects WxH");
+            a.synthW = parseInt(v[0], "synthetic width");
+            a.synthH = parseInt(v[1], "synthetic height");
+        } else if (s.rfind("--", 0) == 0) throw std::invalid_argument("unknown option " + s);
+        else positional.push_back(s);
+    }
+    size_t k = 0;
+    if (a.synthW == 0) {
+        if (positional.size() <= k) throw std::invalid_argument("missing <image> argument (see --help)");
+        a.image = positional[k++];
+    }
+    if (positional.size() > k) {
+        const std::string& p = positional[k];
+        if (!p.empty() && std::isdigit(static_cast<unsigned char>(p[0]))) { a.width = parseInt(p, "target_width"); ++k; }
+    }
+    if (positional.size() > k) a.outDir = positional[k++];
+    if (positional.size() > k) throw std::invalid_argument("too many positional arguments");
+    if (a.repeats < 1 || a.warmup < 0) throw std::invalid_argument("--repeats must be >= 1 and --warmup >= 0");
+    if (a.width < 0) throw std::invalid_argument("target width cannot be negative");
+    if (a.morph != "global" && a.morph != "shared") throw std::invalid_argument("--morph must be global or shared");
+    return a;
+}
+
+double ms(Clock::time_point a, Clock::time_point b) {
+    return std::chrono::duration<double, std::milli>(b - a).count();
+}
+
+void printMetrics(const char* title, const MaskComparison& c) {
+    std::printf("%s\n", title);
+    std::printf("  pixels=%llu  TP=%llu FP=%llu FN=%llu TN=%llu\n", (unsigned long long)c.total,
+                (unsigned long long)c.truePositive, (unsigned long long)c.falsePositive,
+                (unsigned long long)c.falseNegative, (unsigned long long)c.trueNegative);
+    std::printf("  IoU=%.4f Dice=%.4f precision=%.4f recall=%.4f pixel-accuracy=%.4f%%\n", c.iou,
+                c.dice, c.precision, c.recall, c.agreementPercent);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
     try {
-
-        if (argc < 2) {
-            std::cout
-                << "Usage: flood_highlight.exe "
-                << "<image_path> [target_width] [output_dir]\n"
-                << "Use target_width 0 to keep original resolution.\n";
-            return 1;
+        const Args a = parseArgs(argc, argv);
+#ifdef FLOOD_HAVE_CUDA
+        if (!a.cpuOnly) {  // fail fast on unusable GPU options, before any work is done
+            GpuOptions probe;
+            probe.blockX = a.blockX; probe.blockY = a.blockY; probe.deviceIndex = a.device;
+            validateGpuOptions(probe);
         }
+#endif
 
-        const std::string imagePath = argv[1];
-
-        // Optional target width.
-        int targetWidth = 0;
-
-        if (argc >= 3) {
-
-            targetWidth = std::stoi(argv[2]);
-
-            if (targetWidth < 0) {
-                throw std::runtime_error(
-                    "Target width cannot be negative."
-                );
-            }
+        Image input;
+        std::string imageName;
+        if (a.synthW > 0) {
+            input = makeSyntheticScene(a.synthW, a.synthH);
+            imageName = "synthetic_" + std::to_string(a.synthW) + "x" + std::to_string(a.synthH);
+        } else {
+            input = loadColorImage(a.image);
+            imageName = fs::path(a.image).filename().string();
         }
+        if (a.width > 0 && input.width != a.width) input = resizeToWidth(input, a.width);
 
-        // Optional output directory.
-        const fs::path outputDir =
-            (argc >= 4)
-            ? fs::path(argv[3])
-            : fs::path("results");
+        std::cout << "\n===== CUDA FLOOD REGION HIGHLIGHTING =====\n";
+        std::cout << "Image: " << imageName << "  " << input.width << " x " << input.height << "\n";
+        std::cout << "Output directory: " << a.outDir << "\n";
 
-        // Load image.
-        cv::Mat input = cv::imread(
-            imagePath,
-            cv::IMREAD_COLOR
-        );
-
-        if (input.empty()) {
-            throw std::runtime_error(
-                "Could not open input image: " + imagePath
-            );
+        // ---------------- CPU reference ----------------
+        CpuOptions cpuOpt;
+        cpuOpt.threads = a.cpuThreads;
+        if (a.cpuThreads > 1 && !cpuHasOpenMP())
+            std::cout << "NOTE: built without OpenMP - CPU reference runs on 1 thread.\n";
+        Image cpuMask, cpuHl;
+        std::vector<double> cpuT;
+        for (int i = 0; i < a.warmup; ++i) runCpuPipeline(input, cpuMask, cpuHl, cpuOpt);
+        for (int i = 0; i < a.repeats; ++i) {
+            const auto t0 = Clock::now();
+            runCpuPipeline(input, cpuMask, cpuHl, cpuOpt);
+            cpuT.push_back(ms(t0, Clock::now()));
         }
-
-        // Resize only when target width is greater than zero.
-        if (targetWidth > 0 && input.cols != targetWidth) {
-
-            const double scale =
-                static_cast<double>(targetWidth) / input.cols;
-
-            const int targetHeight = std::max(
-                1,
-                static_cast<int>(input.rows * scale)
-            );
-
-            cv::Mat resized;
-
-            cv::resize(
-                input,
-                resized,
-                cv::Size(targetWidth, targetHeight),
-                0.0,
-                0.0,
-                scale < 1.0
-                    ? cv::INTER_AREA
-                    : cv::INTER_LINEAR
-            );
-
-            input = resized;
-        }
-
-        // Check CUDA device.
-        int deviceCount = 0;
-
-        cudaError_t deviceStatus =
-            cudaGetDeviceCount(&deviceCount);
-
-        if (deviceStatus != cudaSuccess || deviceCount == 0) {
-            throw std::runtime_error(
-                "No CUDA device detected."
-            );
-        }
-
-        cudaDeviceProp deviceProperties{};
-
-        cudaGetDeviceProperties(
-            &deviceProperties,
-            0
-        );
-
-        std::cout
-            << "\n===== CUDA FLOOD REGION HIGHLIGHTING =====\n";
-
-        std::cout << "GPU: "
-                  << deviceProperties.name << "\n";
-
-        std::cout << "Compute capability: "
-                  << deviceProperties.major << "."
-                  << deviceProperties.minor << "\n";
-
-        std::cout << "Image: "
-                  << input.cols << " x "
-                  << input.rows << "\n";
-
-        std::cout << "Output directory: "
-                  << outputDir.string() << "\n";
-
-        constexpr int REPEATS = 5;
-
-        // CPU processing.
-        cv::Mat cpuMask;
-        cv::Mat cpuHighlighted;
-
-        std::vector<double> cpuTimes;
-
-        for (int i = 0; i < REPEATS; ++i) {
-
-            const auto start =
-                std::chrono::high_resolution_clock::now();
-
-            processCpu(
-                input,
-                cpuMask,
-                cpuHighlighted
-            );
-
-            const auto stop =
-                std::chrono::high_resolution_clock::now();
-
-            cpuTimes.push_back(
-                std::chrono::duration<double, std::milli>(
-                    stop - start
-                ).count()
-            );
-        }
-
-        const double cpuMs = median(cpuTimes);
-
-        // GPU processing.
-        cv::Mat gpuMask;
-        cv::Mat gpuHighlighted;
-
-        const GpuTimings gpu = processGpu(
-            input,
-            gpuMask,
-            gpuHighlighted,
-            REPEATS
-        );
-
-        // CPU/GPU agreement.
-        cv::Mat difference;
-
-        cv::compare(
-            cpuMask,
-            gpuMask,
-            difference,
-            cv::CMP_NE
-        );
-
-        const double pixelCount =
-            static_cast<double>(input.rows) * input.cols;
-
-        const double mismatchPercent =
-            100.0 * cv::countNonZero(difference) / pixelCount;
-
-        const double agreementPercent =
-            100.0 - mismatchPercent;
-
-        // Create output directory.
-        fs::create_directories(outputDir);
-
-        // Save results using separate output directory.
-        const fs::path cpuMaskPath =
-            outputDir / "cpu_mask.png";
-
-        const fs::path gpuMaskPath =
-            outputDir / "gpu_mask.png";
-
-        const fs::path cpuHighlightPath =
-            outputDir / "cpu_highlighted.png";
-
-        const fs::path gpuHighlightPath =
-            outputDir / "gpu_highlighted.png";
-
-        if (!cv::imwrite(cpuMaskPath.string(), cpuMask) ||
-            !cv::imwrite(gpuMaskPath.string(), gpuMask) ||
-            !cv::imwrite(cpuHighlightPath.string(), cpuHighlighted) ||
-            !cv::imwrite(gpuHighlightPath.string(), gpuHighlighted)) {
-
-            throw std::runtime_error(
-                "Failed to save one or more output images."
-            );
-        }
-
-        // Performance calculations.
-        const double cpuThroughput =
-            pixelCount / (cpuMs * 1000.0);
-
-        const double gpuThroughput =
-            pixelCount / (gpu.total_ms * 1000.0);
-
-        const double speedup =
-            gpu.total_ms > 0.0
-            ? cpuMs / gpu.total_ms
-            : 0.0;
+        const Summary cpuS = summarize(cpuT);
+        const double mpix = static_cast<double>(input.pixelCount()) / 1e6;
 
         std::cout << std::fixed << std::setprecision(4);
+        std::cout << "\n----- CPU RESULTS (" << std::max(1, a.cpuThreads) << " thread(s)) -----\n";
+        std::cout << "CPU time (median of " << a.repeats << "): " << cpuS.median << " ms"
+                  << "  [min " << cpuS.min << ", max " << cpuS.max << ", sd " << cpuS.stddev << "]\n";
+        std::cout << "CPU throughput: " << mpix / (cpuS.median / 1000.0) << " MPixels/s\n";
 
-        std::cout << "\n----- CPU RESULTS -----\n";
+        // ---------------- GPU ----------------
+        Image gpuMask, gpuHl;
+        bool gpuRan = false;
+        double h2d = 0, thr = 0, mor = 0, hl = 0, ker = 0, d2h = 0, stage = 0, tot = 0, alloc = 0;
+        double agreement = 100.0;
+        MaskComparison cmp;
+        std::uint64_t hlMismatch = 0;
+#ifdef FLOOD_HAVE_CUDA
+        if (!a.cpuOnly) {
+            GpuDeviceInfo dev;
+            std::string err;
+            if (!queryGpuDevice(a.device, dev, &err)) throw std::runtime_error("No usable CUDA device: " + err);
+            std::cout << "\nGPU: " << dev.name << "  (compute capability " << dev.computeMajor << "."
+                      << dev.computeMinor << ", " << (dev.totalGlobalMemBytes >> 20) << " MiB, "
+                      << dev.multiprocessorCount << " SMs)\n";
+            if (dev.emulated)
+                std::cout << "*** HOST EMULATION: not a GPU - timings are meaningless, logic check only ***\n";
 
-        std::cout << "CPU time: "
-                  << cpuMs << " ms\n";
+            GpuOptions go;
+            go.blockX = a.blockX; go.blockY = a.blockY; go.pinned = a.pinned; go.deviceIndex = a.device;
+            go.morph = a.morph == "shared" ? MorphKernel::Shared : MorphKernel::Global;
+            validateGpuOptions(go);
 
-        std::cout << "CPU throughput: "
-                  << cpuThroughput << " MPixels/second\n";
+            GpuPipeline pipe(input.width, input.height, go);
+            alloc = pipe.allocMs();
+            for (int i = 0; i < a.warmup; ++i) pipe.process(input, gpuMask, gpuHl);
+            std::vector<double> vh, vt, vm, vl, vk, vd, vs, vtot;
+            for (int i = 0; i < a.repeats; ++i) {
+                const GpuTimings t = pipe.process(input, gpuMask, gpuHl);
+                vh.push_back(t.h2dMs); vt.push_back(t.thresholdMs); vm.push_back(t.morphMs);
+                vl.push_back(t.highlightMs); vk.push_back(t.kernelMs); vd.push_back(t.d2hMs);
+                vs.push_back(t.stageMs); vtot.push_back(t.totalMs);
+            }
+            h2d = summarize(vh).median; thr = summarize(vt).median; mor = summarize(vm).median;
+            hl = summarize(vl).median; ker = summarize(vk).median; d2h = summarize(vd).median;
+            stage = summarize(vs).median; tot = summarize(vtot).median;
+            gpuRan = true;
 
-        std::cout << "\n----- GPU RESULTS -----\n";
+            cmp = compareMasks(gpuMask, cpuMask);
+            hlMismatch = countDifferingBytes(gpuHl, cpuHl);
+            agreement = cmp.agreementPercent;
 
-        std::cout << "H2D transfer: "
-                  << gpu.h2d_ms << " ms\n";
+            std::cout << "Launch: block " << a.blockX << "x" << a.blockY << ", grid "
+                      << (input.width + a.blockX - 1) / a.blockX << "x"
+                      << (input.height + a.blockY - 1) / a.blockY << ", morphology = " << a.morph
+                      << (a.pinned ? ", pinned staging" : ", pageable memory") << "\n";
+            std::cout << "\n----- GPU RESULTS (median of " << a.repeats << " after " << a.warmup << " warm-up) -----\n";
+            std::cout << "One-time allocation:  " << alloc << " ms (not part of the per-frame times)\n";
+            std::cout << "H2D transfer:         " << h2d << " ms\n";
+            std::cout << "CUDA kernels:         " << ker << " ms  (threshold " << thr << ", morphology " << mor
+                      << ", highlight " << hl << ")\n";
+            std::cout << "D2H transfer:         " << d2h << " ms\n";
+            if (a.pinned) std::cout << "Host staging memcpy:  " << stage << " ms\n";
+            std::cout << "GPU end-to-end:       " << tot << " ms\n";
+            std::cout << "GPU throughput (end-to-end): " << mpix / (tot / 1000.0) << " MPixels/s\n";
+            std::cout << "GPU throughput (kernels):    " << mpix / (ker / 1000.0) << " MPixels/s\n";
+            std::cout << "\n----- COMPARISON -----\n";
+            std::cout << "Speedup (CPU / GPU end-to-end): " << cpuS.median / tot << "x\n";
+            std::cout << "Speedup (CPU / GPU kernels only): " << cpuS.median / ker << "x\n";
+            std::cout << "CPU/GPU mask agreement: " << agreement << " %   (mismatching pixels: " << cmp.mismatches
+                      << ", highlighted-image byte mismatches: " << hlMismatch << ")\n";
+            std::cout << "(agreement checks the implementation, NOT flood-detection accuracy)\n";
+        }
+#else
+        (void)a.cpuOnly;
+#endif
+        if (!gpuRan)
+            std::cout << "\nGPU stage skipped (" <<
+#ifdef FLOOD_HAVE_CUDA
+                "--cpu-only"
+#else
+                "binary built without CUDA"
+#endif
+                      << ").\n";
 
-        std::cout << "CUDA kernel: "
-                  << gpu.kernel_ms << " ms\n";
-
-        std::cout << "D2H transfer: "
-                  << gpu.d2h_ms << " ms\n";
-
-        std::cout << "GPU end-to-end: "
-                  << gpu.total_ms << " ms\n";
-
-        std::cout << "GPU throughput: "
-                  << gpuThroughput << " MPixels/second\n";
-
-        std::cout << "\n----- COMPARISON -----\n";
-
-        std::cout << "Speedup: "
-                  << speedup << "x\n";
-
-        std::cout << "CPU/GPU agreement: "
-                  << agreementPercent << "%\n";
-
-        // Save performance CSV inside this image's directory.
-        const fs::path csvPath =
-            outputDir / "performance.csv";
-
-        const bool writeHeader =
-            !fs::exists(csvPath) ||
-            fs::file_size(csvPath) == 0;
-
-        std::ofstream csv(
-            csvPath,
-            std::ios::app
-        );
-
-        if (!csv) {
-            throw std::runtime_error(
-                "Could not create performance.csv"
-            );
+        // ---------------- optional ground truth ----------------
+        if (!a.gt.empty()) {
+            Image labels = loadGrayImage(a.gt);
+            if (labels.width != input.width || labels.height != input.height) {
+                if (a.width > 0 || a.synthW > 0)
+                    throw std::runtime_error("ground-truth mask size differs from the (resized) image; "
+                                             "run without a target width for accuracy evaluation");
+                throw std::runtime_error("ground-truth mask size differs from image size");
+            }
+            Image gtMask(labels.width, labels.height, 1);
+            for (size_t i = 0; i < labels.data.size(); ++i) gtMask.data[i] = labels.data[i] == a.gtClass ? 255 : 0;
+            std::cout << "\n----- DETECTION ACCURACY vs ground truth (class " << a.gtClass << ") -----\n";
+            printMetrics("CPU mask vs ground truth", compareMasks(cpuMask, gtMask));
+            if (gpuRan) printMetrics("GPU mask vs ground truth", compareMasks(gpuMask, gtMask));
+            std::cout << "NOTE: a colour rule is a screening aid for human review, not a validated detector.\n";
         }
 
-        if (writeHeader) {
-
-            csv
-                << "image,width,height,cpu_ms,"
-                << "h2d_ms,kernel_ms,d2h_ms,"
-                << "gpu_end_to_end_ms,speedup,"
-                << "cpu_mpix_s,gpu_mpix_s,"
-                << "mask_agreement_percent\n";
+        // ---------------- outputs ----------------
+        fs::create_directories(a.outDir);
+        const fs::path out(a.outDir);
+        savePng((out / "input.png").string(), input);
+        savePng((out / "cpu_mask.png").string(), cpuMask);
+        savePng((out / "cpu_highlighted.png").string(), cpuHl);
+        if (gpuRan) {
+            savePng((out / "gpu_mask.png").string(), gpuMask);
+            savePng((out / "gpu_highlighted.png").string(), gpuHl);
+            Image diff(input.width, input.height, 1);
+            for (size_t i = 0; i < diff.data.size(); ++i) diff.data[i] = gpuMask.data[i] != cpuMask.data[i] ? 255 : 0;
+            savePng((out / "diff_mask.png").string(), diff);
         }
+        savePng((out / "comparison.png").string(), hconcat(input, gpuRan ? gpuMask : cpuMask, gpuRan ? gpuHl : cpuHl));
 
-        csv << std::fixed << std::setprecision(6);
+        const fs::path csvPath = out / "performance.csv";
+        const bool header = !fs::exists(csvPath) || fs::file_size(csvPath) == 0;
+        std::ofstream csv(csvPath, std::ios::app);
+        if (!csv) throw std::runtime_error("could not open " + csvPath.string());
+        if (header)
+            csv << "image,width,height,cpu_ms,h2d_ms,kernel_ms,d2h_ms,gpu_end_to_end_ms,speedup,cpu_mpix_s,"
+                   "gpu_mpix_s,mask_agreement_percent,block,morph,pinned,cpu_threads,alloc_ms,threshold_ms,"
+                   "morph_ms,highlight_ms,stage_ms,repeats\n";
+        csv << std::fixed << std::setprecision(6) << imageName << "," << input.width << "," << input.height << ","
+            << cpuS.median << "," << h2d << "," << ker << "," << d2h << "," << tot << ","
+            << (gpuRan && tot > 0 ? cpuS.median / tot : 0.0) << "," << mpix / (cpuS.median / 1000.0) << ","
+            << (gpuRan && tot > 0 ? mpix / (tot / 1000.0) : 0.0) << "," << agreement << ","
+            << a.blockX << "x" << a.blockY << "," << a.morph << "," << (a.pinned ? 1 : 0) << ","
+            << std::max(1, a.cpuThreads) << "," << alloc << "," << thr << "," << mor << "," << hl << ","
+            << stage << "," << a.repeats << "\n";
 
-        csv
-            << fs::path(imagePath).filename().string() << ","
-            << input.cols << ","
-            << input.rows << ","
-            << cpuMs << ","
-            << gpu.h2d_ms << ","
-            << gpu.kernel_ms << ","
-            << gpu.d2h_ms << ","
-            << gpu.total_ms << ","
-            << speedup << ","
-            << cpuThroughput << ","
-            << gpuThroughput << ","
-            << agreementPercent << "\n";
-
-        std::cout << "\n===== OUTPUT FILES =====\n";
-
-        std::cout << cpuMaskPath.string() << "\n";
-        std::cout << gpuMaskPath.string() << "\n";
-        std::cout << cpuHighlightPath.string() << "\n";
-        std::cout << gpuHighlightPath.string() << "\n";
-        std::cout << csvPath.string() << "\n";
-
-        std::cout << "\nPROCESSING COMPLETED SUCCESSFULLY!\n";
-
+        std::cout << "\n===== OUTPUT FILES (" << a.outDir << ") =====\n";
+        std::cout << "input.png cpu_mask.png cpu_highlighted.png " << (gpuRan ? "gpu_mask.png gpu_highlighted.png diff_mask.png " : "")
+                  << "comparison.png performance.csv\n";
+        std::cout << "\nPROCESSING COMPLETED SUCCESSFULLY\n";
+        // A GPU result that disagrees with the reference is a failure, not a success.
+        if (gpuRan && (cmp.mismatches != 0 || hlMismatch != 0)) {
+            std::cerr << "WARNING: GPU output differs from the CPU reference.\n";
+            return 2;
+        }
         return 0;
-
-    }
-    catch (const std::exception& error) {
-
-        std::cerr << "\nERROR: "
-                  << error.what() << "\n";
-
+    } catch (const std::exception& e) {
+        std::cerr << "\nERROR: " << e.what() << "\n";
         return 1;
     }
 }

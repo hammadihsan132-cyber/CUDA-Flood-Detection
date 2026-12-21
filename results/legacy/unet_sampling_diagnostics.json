@@ -12,7 +12,7 @@
     ],
     "simulated_training_patches": 4329,
     "test_split_used": false,
-    "csv_report": "C:\\Users\\hamma\\Desktop\\CUDA_Flood_Detection_VSCode_NMake\\CUDA_Flood_Detection_VSCode\\results\\unet_sampling_diagnostics.csv",
+    "csv_report": "<original-project-root>\\results\\unet_sampling_diagnostics.csv",
     "class_names": [
         "Background",
         "Building Flooded",

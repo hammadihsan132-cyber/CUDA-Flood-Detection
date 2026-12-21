@@ -1,0 +1,121 @@
+{
+  "classes": [
+    {
+      "id": 0,
+      "name": "Background",
+      "gt_pixels": 126694531,
+      "predicted_pixels": 0,
+      "iou": 0.0,
+      "precision": null,
+      "recall": 0.0
+    },
+    {
+      "id": 1,
+      "name": "Building Flooded",
+      "gt_pixels": 110326677,
+      "predicted_pixels": 182111,
+      "iou": 0.0007699066827747923,
+      "precision": 0.4668361603637342,
+      "recall": 0.0007705842531629952
+    },
+    {
+      "id": 2,
+      "name": "Building Non-Flooded",
+      "gt_pixels": 157199860,
+      "predicted_pixels": 190807730,
+      "iou": 0.1812526503141848,
+      "precision": 0.2798558056321932,
+      "recall": 0.3396863775832879
+    },
+    {
+      "id": 3,
+      "name": "Road Flooded",
+      "gt_pixels": 157610916,
+      "predicted_pixels": 0,
+      "iou": 0.0,
+      "precision": null,
+      "recall": 0.0
+    },
+    {
+      "id": 4,
+      "name": "Road Non-Flooded",
+      "gt_pixels": 321230736,
+      "predicted_pixels": 308635188,
+      "iou": 0.4899874381988423,
+      "precision": 0.6711274671635951,
+      "recall": 0.6448123693867202
+    },
+    {
+      "id": 5,
+      "name": "Water",
+      "gt_pixels": 626505818,
+      "predicted_pixels": 340616721,
+      "iou": 0.2500808300411514,
+      "precision": 0.5680124405871431,
+      "recall": 0.3088152247614084
+    },
+    {
+      "id": 6,
+      "name": "Tree",
+      "gt_pixels": 1035267145,
+      "predicted_pixels": 1211232088,
+      "iou": 0.4644435927295256,
+      "precision": 0.5882192521636695,
+      "recall": 0.6881992116150851
+    },
+    {
+      "id": 7,
+      "name": "Vehicle",
+      "gt_pixels": 9814340,
+      "predicted_pixels": 165508366,
+      "iou": 0.04310482033180538,
+      "precision": 0.04377398662735876,
+      "recall": 0.7382015499768706
+    },
+    {
+      "id": 8,
+      "name": "Pool",
+      "gt_pixels": 10707283,
+      "predicted_pixels": 5554163,
+      "iou": 0.11985601557466885,
+      "precision": 0.3133561258465047,
+      "recall": 0.16254646486881874
+    },
+    {
+      "id": 9,
+      "name": "Grass",
+      "gt_pixels": 2992106374,
+      "predicted_pixels": 3324927313,
+      "iou": 0.6327726747456364,
+      "precision": 0.7362969988631448,
+      "recall": 0.8181975157277613
+    }
+  ],
+  "miou_recomputed": 0.21822679286185895,
+  "miou_stored": 0.21822668858771643,
+  "miou_without_never_predicted_classes": 0.2727834910773237,
+  "pixel_accuracy": 0.653214043395053,
+  "validation_pixels": 5547463680,
+  "validation_images": 450,
+  "max_abs_iou_difference_vs_stored": 8.893359159656278e-07,
+  "classes_never_predicted": [
+    "Background",
+    "Road Flooded"
+  ],
+  "training": {
+    "epochs_logged": 10,
+    "best_epoch": 8,
+    "best_val_miou_during_training": 0.2953528509386079,
+    "final_train_loss": 1.68152937903959,
+    "note": "per-epoch validation used a 20-image subset (VAL_IMAGES_PER_EPOCH=20 in tools/train_unet.py); the full 450-image validation mIoU is the figure above"
+  },
+  "checkpoint": {
+    "file": "models/unet_floodnet_best.pth",
+    "bytes": 31117991,
+    "sha256": "f23dc9c7272ec6c050fc100dccdaaf9bb4cc9899f2483d52591fb456da0dc006",
+    "zip_members": 124
+  },
+  "architecture": "U-Net, 4 down/4 up levels, DoubleConv(Conv3x3-BN-ReLU)x2, channels 32-64-128-256-512, ConvTranspose2d upsampling, 1x1 output conv, 10 classes",
+  "training_setup": "AdamW lr 1e-4 wd 1e-4, ReduceLROnPlateau(0.5, patience 2), CE(class weights = normalised inverse sqrt frequency, train split) + 0.5 * Dice, AMP, 512x512 random crops (30 % rare-class crops), batch 2, max 10 epochs, early stopping patience 4, seed 42",
+  "water_class_id": 5
+}

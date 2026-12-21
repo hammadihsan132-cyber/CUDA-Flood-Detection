@@ -17,7 +17,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 
-EXE = ROOT / "build-nmake" / "flood_highlight.exe"
+# Set FLOOD_EXE to point at the executable of the current CMake build, e.g.
+#   build/windows-nmake-cuda/flood_highlight.exe
+EXE = Path(os.environ["FLOOD_EXE"]) if os.environ.get("FLOOD_EXE") else (
+    ROOT / "build-nmake" / "flood_highlight.exe")
 
 SAMPLES_CSV = (
     ROOT / "results" / "selected_water_test_samples.csv"

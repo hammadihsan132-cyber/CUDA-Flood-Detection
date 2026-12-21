@@ -1,0 +1,15 @@
+
+===== CUDA FLOOD REGION HIGHLIGHTING =====
+Image: synthetic_1600x1200.png  1600 x 1200
+Output directory: docs/demo/evidence/cpu_only_run_macos_arm64
+
+----- CPU RESULTS (1 thread(s)) -----
+CPU time (median of 5): 21.5794 ms  [min 20.0787, max 22.4367, sd 0.8720]
+CPU throughput: 88.9738 MPixels/s
+
+GPU stage skipped (binary built without CUDA).
+
+===== OUTPUT FILES (docs/demo/evidence/cpu_only_run_macos_arm64) =====
+input.png cpu_mask.png cpu_highlighted.png comparison.png performance.csv
+
+PROCESSING COMPLETED SUCCESSFULLY

@@ -1,0 +1,148 @@
+# 2026-12-20T14:38:51Z  preset=cpu-only  host=Darwin 27.2.0 arm64
+nvidia-smi: not available
+UpdateCTestConfiguration  from :<project>/DartConfiguration.tcl
+Test project <project>/build/cpu-only
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: cpu_unit_tests
+
+1: Test command: <project>/build/cpu-only/test_cpu
+1: Working Directory: <project>/build/cpu-only
+1: Test timeout computed to be: 10000000
+1: == test_cpu (C++17 CPU reference, no GPU): 17 test(s)
+1: [ PASS ] threshold_known_colours
+1:          all 16,777,216 colours: 4137358 classified water; float-vs-double disagreements = 3201 (0.019079 %)
+1: [ PASS ] threshold_float_vs_double_reference_all_colours
+1: [ PASS ] erosion_border_rule_all_foreground
+1: [ PASS ] dilation_ignores_outside_pixels
+1: [ PASS ] opening_removes_isolated_pixel_closing_fills_hole
+1: [ PASS ] highlight_blend_values
+1: [ PASS ] odd_and_degenerate_sizes
+1: [ PASS ] all_water_image_keeps_interior_clears_border_ring
+1: [ PASS ] deterministic_and_thread_count_invariant
+1: [ PASS ] non_contiguous_roi_equals_packed_copy
+1: [ PASS ] invalid_views_are_rejected
+1: [ PASS ] invalid_image_paths
+1: [ PASS ] png_round_trip_preserves_pixels
+1: [ PASS ] resize_properties
+1: [ PASS ] synthetic_scene_is_deterministic
+1: [ PASS ] mask_metrics_known_values
+1: [ PASS ] mask_metrics_edge_cases
+1: == test_cpu (C++17 CPU reference, no GPU): 17 passed, 0 failed
+1/6 Test #1: cpu_unit_tests ...................   Passed    0.08 sec
+test 2
+    Start 2: emulated_gpu_logic_tests
+
+2: Test command: <project>/build/cpu-only/test_gpu_emulated
+2: Working Directory: <project>/build/cpu-only
+2: Test timeout computed to be: 900
+2: == test_gpu_emulated (HOST EMULATION - logic only, not GPU evidence): 16 test(s)
+2:          device: HOST EMULATION (not a GPU) (CC 0.0, 4096 MiB) [EMULATED]
+2: [ PASS ] device_query_reports_properties
+2: [ PASS ] gpu_matches_cpu_all_sizes_blocks_and_morph_variants
+2: [ PASS ] gpu_matches_cpu_larger_images_both_kernels
+2: [ PASS ] gpu_pinned_staging_matches_cpu
+2: [ PASS ] boundary_rules_all_water_image
+2:          lattice 16384x128 (2097152 colours): mask mismatches = 0, highlight byte mismatches = 0
+2: [ PASS ] every_rgb_colour_classified_identically
+2: [ PASS ] non_contiguous_view_matches_cpu_and_packed_gpu
+2: [ PASS ] pipeline_reuse_has_no_state_leak
+2: [ PASS ] timings_are_sane
+2: [ PASS ] invalid_inputs_are_rejected
+2: [ PASS ] cuda_device_errors_become_gpu_errors
+2:          free device memory before/after 40 create-process-destroy cycles: 4294967296 / 4294967296 bytes
+2: [ PASS ] repeated_create_destroy_does_not_leak
+2: [ PASS ] occupancy_and_launch_overhead_queries
+2: [ PASS ] emulated_allocation_failure_at_every_step_cleans_up
+2: [ PASS ] emulated_launch_failure_is_reported_and_cleans_up
+2: [ PASS ] emulated_invalid_launch_configuration_is_detected
+2: == test_gpu_emulated (HOST EMULATION - logic only, not GPU evidence): 16 passed, 0 failed
+2/6 Test #2: emulated_gpu_logic_tests .........   Passed   17.01 sec
+test 3
+    Start 3: emulated_cli_smoke
+
+3: Test command: <project>/build/cpu-only/flood_highlight_emulated "--synthetic" "160x120" "--repeats" "2" "--warmup" "1" "--out" "<project>/build/cpu-only/smoke/emulated"
+3: Working Directory: <project>/build/cpu-only
+3: Test timeout computed to be: 300
+3: 
+3: ===== CUDA FLOOD REGION HIGHLIGHTING =====
+3: Image: synthetic_160x120  160 x 120
+3: Output directory: <project>/build/cpu-only/smoke/emulated
+3: 
+3: ----- CPU RESULTS (1 thread(s)) -----
+3: CPU time (median of 2): 0.2184 ms  [min 0.2122, max 0.2245, sd 0.0086]
+3: CPU throughput: 87.9306 MPixels/s
+3: 
+3: GPU: HOST EMULATION (not a GPU)  (compute capability 0.0, 4096 MiB, 1 SMs)
+3: *** HOST EMULATION: not a GPU - timings are meaningless, logic check only ***
+3: Launch: block 16x16, grid 10x8, morphology = global, pageable memory
+3: 
+3: ----- GPU RESULTS (median of 2 after 1 warm-up) -----
+3: One-time allocation:  0.0130 ms (not part of the per-frame times)
+3: H2D transfer:         0.0009 ms
+3: CUDA kernels:         0.3469 ms  (threshold 0.0685, morphology 0.2331, highlight 0.0452)
+3: D2H transfer:         0.0008 ms
+3: GPU end-to-end:       0.3487 ms
+3: GPU throughput (end-to-end): 55.0669 MPixels/s
+3: GPU throughput (kernels):    55.3481 MPixels/s
+3: 
+3: ----- COMPARISON -----
+3: Speedup (CPU / GPU end-to-end): 0.6263x
+3: Speedup (CPU / GPU kernels only): 0.6295x
+3: CPU/GPU mask agreement: 100.0000 %   (mismatching pixels: 0, highlighted-image byte mismatches: 0)
+3: (agreement checks the implementation, NOT flood-detection accuracy)
+3: 
+3: ===== OUTPUT FILES (<project>/build/cpu-only/smoke/emulated) =====
+3: input.png cpu_mask.png cpu_highlighted.png gpu_mask.png gpu_highlighted.png diff_mask.png comparison.png performance.csv
+3: 
+3: PROCESSING COMPLETED SUCCESSFULLY
+3/6 Test #3: emulated_cli_smoke ...............   Passed    0.02 sec
+test 4
+    Start 4: emulated_cli_rejects_bad_block
+
+4: Test command: <project>/build/cpu-only/flood_highlight_emulated "--synthetic" "64x64" "--block" "99x99" "--out" "<project>/build/cpu-only/smoke/bad_emu"
+4: Working Directory: <project>/build/cpu-only
+4: Test timeout computed to be: 10000000
+4: 
+4: ERROR: block dimension exceeds supported maximum of 64
+4/6 Test #4: emulated_cli_rejects_bad_block ...   Passed    0.00 sec
+test 5
+    Start 5: cli_cpu_only_smoke
+
+5: Test command: <project>/build/cpu-only/flood_highlight "--synthetic" "320x240" "--cpu-only" "--repeats" "2" "--warmup" "1" "--out" "<project>/build/cpu-only/smoke/cpu"
+5: Working Directory: <project>/build/cpu-only
+5: Test timeout computed to be: 10000000
+5: 
+5: ===== CUDA FLOOD REGION HIGHLIGHTING =====
+5: Image: synthetic_320x240  320 x 240
+5: Output directory: <project>/build/cpu-only/smoke/cpu
+5: 
+5: ----- CPU RESULTS (1 thread(s)) -----
+5: CPU time (median of 2): 1.2193 ms  [min 1.2015, max 1.2370, sd 0.0250]
+5: CPU throughput: 62.9895 MPixels/s
+5: 
+5: GPU stage skipped (binary built without CUDA).
+5: 
+5: ===== OUTPUT FILES (<project>/build/cpu-only/smoke/cpu) =====
+5: input.png cpu_mask.png cpu_highlighted.png comparison.png performance.csv
+5: 
+5: PROCESSING COMPLETED SUCCESSFULLY
+5/6 Test #5: cli_cpu_only_smoke ...............   Passed    1.14 sec
+test 6
+    Start 6: cli_rejects_missing_image
+
+6: Test command: <project>/build/cpu-only/flood_highlight "/no/such/image.jpg" "--cpu-only" "--out" "<project>/build/cpu-only/smoke/bad"
+6: Working Directory: <project>/build/cpu-only
+6: Test timeout computed to be: 10000000
+6: 
+6: ERROR: image file does not exist: /no/such/image.jpg
+6/6 Test #6: cli_rejects_missing_image ........   Passed    0.00 sec
+
+100% tests passed out of 6
+
+Total Test time (real) =  18.25 sec

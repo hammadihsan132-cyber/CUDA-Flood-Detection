@@ -1,30 +1,53 @@
 {
   "version": 3,
-  "cmakeMinimumRequired": {
-    "major": 3,
-    "minor": 24,
-    "patch": 0
-  },
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
   "configurePresets": [
     {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "linux-cuda",
+      "displayName": "Linux - CUDA (architectures 75;80;86;89)",
+      "inherits": "base",
+      "generator": "Unix Makefiles",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "linux-cuda-native",
+      "displayName": "Linux - CUDA, architecture of the installed GPU",
+      "inherits": "base",
+      "generator": "Unix Makefiles",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": { "CMAKE_CUDA_ARCHITECTURES": "native" }
+    },
+    {
       "name": "windows-nmake-cuda",
-      "displayName": "Windows x64 - NMake + MSVC 14.38 + CUDA 12.6",
+      "displayName": "Windows x64 - NMake + MSVC + CUDA (RTX 3050 = sm_86). Run from a VS x64 developer prompt.",
+      "inherits": "base",
       "generator": "NMake Makefiles",
-      "binaryDir": "${sourceDir}/build-nmake",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_CUDA_ARCHITECTURES": "86",
-        "CMAKE_CUDA_COMPILER": "C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v12.6/bin/nvcc.exe",
-        "CMAKE_CUDA_HOST_COMPILER": "C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/MSVC/14.38.33130/bin/Hostx64/x64/cl.exe",
-        "OpenCV_DIR": "D:/Download/opencv/build"
-      }
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "cacheVariables": { "CMAKE_CUDA_ARCHITECTURES": "86" }
+    },
+    {
+      "name": "cpu-only",
+      "displayName": "Any OS - no CUDA (CPU reference + emulated logic tests)",
+      "inherits": "base",
+      "cacheVariables": { "FLOOD_ENABLE_CUDA": "OFF" }
     }
   ],
   "buildPresets": [
-    {
-      "name": "release",
-      "displayName": "Release build (NMake)",
-      "configurePreset": "windows-nmake-cuda"
-    }
+    { "name": "linux-cuda", "configurePreset": "linux-cuda" },
+    { "name": "linux-cuda-native", "configurePreset": "linux-cuda-native" },
+    { "name": "windows-nmake-cuda", "configurePreset": "windows-nmake-cuda" },
+    { "name": "cpu-only", "configurePreset": "cpu-only" }
+  ],
+  "testPresets": [
+    { "name": "linux-cuda", "configurePreset": "linux-cuda", "output": { "outputOnFailure": true } },
+    { "name": "linux-cuda-native", "configurePreset": "linux-cuda-native", "output": { "outputOnFailure": true } },
+    { "name": "windows-nmake-cuda", "configurePreset": "windows-nmake-cuda", "output": { "outputOnFailure": true } },
+    { "name": "cpu-only", "configurePreset": "cpu-only", "output": { "outputOnFailure": true } }
   ]
 }

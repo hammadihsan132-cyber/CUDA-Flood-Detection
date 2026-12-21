@@ -1,0 +1,2 @@
+image,width,height,cpu_ms,h2d_ms,kernel_ms,d2h_ms,gpu_end_to_end_ms,speedup,cpu_mpix_s,gpu_mpix_s,mask_agreement_percent,block,morph,pinned,cpu_threads,alloc_ms,threshold_ms,morph_ms,highlight_ms,stage_ms,repeats
+synthetic_640x480.png,640,480,3.187500,0.011708,5.547500,0.015042,5.574084,0.571843,96.376471,55.112194,100.000000,16x16,global,0,1,0.061917,1.264042,3.584542,0.680625,0.000000,3

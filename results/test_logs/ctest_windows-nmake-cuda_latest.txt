@@ -1,0 +1,212 @@
+# preset=windows-nmake-cuda 
+GPU 0: NVIDIA GeForce RTX 3050 6GB Laptop GPU (UUID: GPU-2df4cd6c-d8d1-026b-02d1-c309d9de4075)
+UpdateCTestConfiguration  from :C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/DartConfiguration.tcl
+Test project C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: cpu_unit_tests
+
+1: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\test_cpu.exe
+1: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+1: Test timeout computed to be: 10000000
+1: == test_cpu (C++17 CPU reference, no GPU): 17 test(s)
+1: [ PASS ] threshold_known_colours
+1:          all 16,777,216 colours: 4137358 classified water; float-vs-double disagreements = 3201 (0.019079 %)
+1: [ PASS ] threshold_float_vs_double_reference_all_colours
+1: [ PASS ] erosion_border_rule_all_foreground
+1: [ PASS ] dilation_ignores_outside_pixels
+1: [ PASS ] opening_removes_isolated_pixel_closing_fills_hole
+1: [ PASS ] highlight_blend_values
+1: [ PASS ] odd_and_degenerate_sizes
+1: [ PASS ] all_water_image_keeps_interior_clears_border_ring
+1: [ PASS ] deterministic_and_thread_count_invariant
+1: [ PASS ] non_contiguous_roi_equals_packed_copy
+1: [ PASS ] invalid_views_are_rejected
+1: [ PASS ] invalid_image_paths
+1: [ PASS ] png_round_trip_preserves_pixels
+1: [ PASS ] resize_properties
+1: [ PASS ] synthetic_scene_is_deterministic
+1: [ PASS ] mask_metrics_known_values
+1: [ PASS ] mask_metrics_edge_cases
+1: == test_cpu (C++17 CPU reference, no GPU): 17 passed, 0 failed
+1/9 Test #1: cpu_unit_tests ...................   Passed    0.93 sec
+test 2
+    Start 2: gpu_tests
+
+2: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\test_gpu.exe
+2: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+2: Test timeout computed to be: 600
+2: == test_gpu (real CUDA device): 13 test(s)
+2:          device: NVIDIA GeForce RTX 3050 6GB Laptop GPU (CC 8.6, 6143 MiB)
+2: [ PASS ] device_query_reports_properties
+2: [ PASS ] gpu_matches_cpu_all_sizes_blocks_and_morph_variants
+2: [ PASS ] gpu_matches_cpu_larger_images_both_kernels
+2: [ PASS ] gpu_pinned_staging_matches_cpu
+2: [ PASS ] boundary_rules_all_water_image
+2:          lattice 65536x256 (16777216 colours): mask mismatches = 0, highlight byte mismatches = 0
+2: [ PASS ] every_rgb_colour_classified_identically
+2: [ PASS ] non_contiguous_view_matches_cpu_and_packed_gpu
+2: [ PASS ] pipeline_reuse_has_no_state_leak
+2: [ PASS ] timings_are_sane
+2: [ PASS ] invalid_inputs_are_rejected
+2:          CUDA error state after OOM test: out of memory
+2: [ PASS ] cuda_device_errors_become_gpu_errors
+2:          free device memory before/after 40 create-process-destroy cycles: 5411700736 / 5411700736 bytes
+2: [ PASS ] repeated_create_destroy_does_not_leak
+2: [ PASS ] occupancy_and_launch_overhead_queries
+2: == test_gpu (real CUDA device): 13 passed, 0 failed
+2/9 Test #2: gpu_tests ........................   Passed   13.04 sec
+test 3
+    Start 3: gpu_cli_smoke
+
+3: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\flood_highlight.exe "--synthetic" "640x480" "--repeats" "3" "--warmup" "1" "--out" "C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/gpu"
+3: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+3: Test timeout computed to be: 120
+3: 
+3: ===== CUDA FLOOD REGION HIGHLIGHTING =====
+3: Image: synthetic_640x480  640 x 480
+3: Output directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/gpu
+3: 
+3: ----- CPU RESULTS (1 thread(s)) -----
+3: CPU time (median of 3): 41.4452 ms  [min 37.4692, max 45.9070, sd 4.2212]
+3: CPU throughput: 7.4122 MPixels/s
+3: 
+3: GPU: NVIDIA GeForce RTX 3050 6GB Laptop GPU  (compute capability 8.6, 6143 MiB, 20 SMs)
+3: Launch: block 16x16, grid 40x30, morphology = global, pageable memory
+3: 
+3: ----- GPU RESULTS (median of 3 after 1 warm-up) -----
+3: One-time allocation:  0.6373 ms (not part of the per-frame times)
+3: H2D transfer:         0.3809 ms
+3: CUDA kernels:         0.4732 ms  (threshold 0.1988, morphology 0.1772, highlight 0.1044)
+3: D2H transfer:         0.5721 ms
+3: GPU end-to-end:       1.5132 ms
+3: GPU throughput (end-to-end): 203.0135 MPixels/s
+3: GPU throughput (kernels):    649.1311 MPixels/s
+3: 
+3: ----- COMPARISON -----
+3: Speedup (CPU / GPU end-to-end): 27.3891x
+3: Speedup (CPU / GPU kernels only): 87.5761x
+3: CPU/GPU mask agreement: 100.0000 %   (mismatching pixels: 0, highlighted-image byte mismatches: 0)
+3: (agreement checks the implementation, NOT flood-detection accuracy)
+3: 
+3: ===== OUTPUT FILES (C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/gpu) =====
+3: input.png cpu_mask.png cpu_highlighted.png gpu_mask.png gpu_highlighted.png diff_mask.png comparison.png performance.csv
+3: 
+3: PROCESSING COMPLETED SUCCESSFULLY
+3/9 Test #3: gpu_cli_smoke ....................   Passed    2.71 sec
+test 4
+    Start 4: gpu_cli_rejects_bad_block
+
+4: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\flood_highlight.exe "--synthetic" "64x64" "--block" "99x99" "--out" "C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/bad_gpu"
+4: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+4: Test timeout computed to be: 10000000
+4: 
+4: ERROR: block dimension exceeds supported maximum of 64
+4/9 Test #4: gpu_cli_rejects_bad_block ........   Passed    0.04 sec
+test 5
+    Start 5: emulated_gpu_logic_tests
+
+5: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\test_gpu_emulated.exe
+5: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+5: Test timeout computed to be: 900
+5/9 Test #5: emulated_gpu_logic_tests .........***Timeout 900.03 sec
+
+test 6
+    Start 6: emulated_cli_smoke
+
+6: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\flood_highlight_emulated.exe "--synthetic" "160x120" "--repeats" "2" "--warmup" "1" "--out" "C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/emulated"
+6: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+6: Test timeout computed to be: 300
+6: 
+6: ===== CUDA FLOOD REGION HIGHLIGHTING =====
+6: Image: synthetic_160x120  160 x 120
+6: Output directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/emulated
+6: 
+6: ----- CPU RESULTS (1 thread(s)) -----
+6: CPU time (median of 2): 5.3023 ms  [min 4.9295, max 5.6751, sd 0.5272]
+6: CPU throughput: 3.6211 MPixels/s
+6: 
+6: GPU: HOST EMULATION (not a GPU)  (compute capability 0.0, 4096 MiB, 1 SMs)
+6: *** HOST EMULATION: not a GPU - timings are meaningless, logic check only ***
+6: Launch: block 16x16, grid 10x8, morphology = global, pageable memory
+6: 
+6: ----- GPU RESULTS (median of 2 after 1 warm-up) -----
+6: One-time allocation:  0.3049 ms (not part of the per-frame times)
+6: H2D transfer:         0.0184 ms
+6: CUDA kernels:         10.2544 ms  (threshold 2.6271, morphology 6.5626, highlight 1.0647)
+6: D2H transfer:         0.0257 ms
+6: GPU end-to-end:       10.2987 ms
+6: GPU throughput (end-to-end): 1.8643 MPixels/s
+6: GPU throughput (kernels):    1.8724 MPixels/s
+6: 
+6: ----- COMPARISON -----
+6: Speedup (CPU / GPU end-to-end): 0.5149x
+6: Speedup (CPU / GPU kernels only): 0.5171x
+6: CPU/GPU mask agreement: 100.0000 %   (mismatching pixels: 0, highlighted-image byte mismatches: 0)
+6: (agreement checks the implementation, NOT flood-detection accuracy)
+6: 
+6: ===== OUTPUT FILES (C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/emulated) =====
+6: input.png cpu_mask.png cpu_highlighted.png gpu_mask.png gpu_highlighted.png diff_mask.png comparison.png performance.csv
+6: 
+6: PROCESSING COMPLETED SUCCESSFULLY
+6/9 Test #6: emulated_cli_smoke ...............   Passed    0.48 sec
+test 7
+    Start 7: emulated_cli_rejects_bad_block
+
+7: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\flood_highlight_emulated.exe "--synthetic" "64x64" "--block" "99x99" "--out" "C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/bad_emu"
+7: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+7: Test timeout computed to be: 10000000
+7: 
+7: ERROR: block dimension exceeds supported maximum of 64
+7/9 Test #7: emulated_cli_rejects_bad_block ...   Passed    0.05 sec
+test 8
+    Start 8: cli_cpu_only_smoke
+
+8: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\flood_highlight.exe "--synthetic" "320x240" "--cpu-only" "--repeats" "2" "--warmup" "1" "--out" "C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/cpu"
+8: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+8: Test timeout computed to be: 10000000
+8: 
+8: ===== CUDA FLOOD REGION HIGHLIGHTING =====
+8: Image: synthetic_320x240  320 x 240
+8: Output directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/cpu
+8: 
+8: ----- CPU RESULTS (1 thread(s)) -----
+8: CPU time (median of 2): 24.4889 ms  [min 20.9087, max 28.0691, sd 5.0632]
+8: CPU throughput: 3.1361 MPixels/s
+8: 
+8: GPU stage skipped (--cpu-only).
+8: 
+8: ===== OUTPUT FILES (C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/cpu) =====
+8: input.png cpu_mask.png cpu_highlighted.png comparison.png performance.csv
+8: 
+8: PROCESSING COMPLETED SUCCESSFULLY
+8/9 Test #8: cli_cpu_only_smoke ...............   Passed    0.64 sec
+test 9
+    Start 9: cli_rejects_missing_image
+
+9: Test command: C:\Users\hamma\Desktop\pdc_ccp_030\CUDA_Flood_Detection_CCP\build\windows-nmake-cuda\flood_highlight.exe "/no/such/image.jpg" "--cpu-only" "--out" "C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda/smoke/bad"
+9: Working Directory: C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+9: Test timeout computed to be: 10000000
+9: 
+9: ERROR: image file does not exist: /no/such/image.jpg
+9/9 Test #9: cli_rejects_missing_image ........   Passed    0.04 sec
+
+89% tests passed, 1 tests failed out of 9
+
+Total Test time (real) = 919.34 sec
+
+The following tests FAILED:
+	  5 - emulated_gpu_logic_tests (Timeout)
+Errors while running CTest
+Test project C:/Users/hamma/Desktop/pdc_ccp_030/CUDA_Flood_Detection_CCP/build/windows-nmake-cuda
+    Start 2: gpu_tests
+1/1 Test #2: gpu_tests ........................   Passed   13.15 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =  13.19 sec
